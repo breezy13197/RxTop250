@@ -63,10 +63,11 @@ Everything is done in the Google Sheet. The sheet's first tab, **"How to edit"**
 - **Add a drug:** type it in the first empty row at the bottom. Only **Generic** is required.
 - **Remove a drug:** right-click the row number and choose **Delete row**.
 - **REMS / NIOSH columns:** type the program name or NIOSH table (for example "Opioid Analgesic REMS" or "Table 1") when a drug is on that list. Leave the cell blank if it isn't; any text in the cell turns the tag and filter on.
-- **Dropdown columns:** Body System, Route, Controlled Substance, CPL and Faculty Reviewed have dropdown menus, so the values always match what the app expects.
+- **Dropdown columns:** Body System, Route, Controlled Substance, Rx/OTC Status, CPL and Faculty Reviewed have dropdown menus, so the values always match what the app expects.
+- **Gray-header columns (not shown in the app yet):** Rx/OTC Status, Usual Adult Dose / Max Dose, Renal / Hepatic Adjustment, Drug Interactions, Reversal Agent / Antidote, Storage Pearls and Beers Criteria. These come from the practice faculty's drug card template. Their tiers haven't been decided yet. Faculty can fill them in now, and the text will appear on cards once the app is updated to read them. *Background:* the app only shows columns it has been told about (see "How the app reads the columns" below), so new columns are safely ignored until then.
 
 **Rules that keep the app working:**
-- Don't rename or delete the headers in row 1. Reordering columns is fine, and so is adding new columns to the right; the app ignores columns it doesn't recognize.
+- Don't rename or delete the headers in row 1. Reordering columns is fine, and so is adding new columns anywhere; the app ignores columns it doesn't recognize.
 - Don't rename the **"Drugs"** tab.
 - Leave a cell blank when there is nothing to say (for example, no boxed warning).
 
@@ -75,6 +76,11 @@ Everything is done in the Google Sheet. The sheet's first tab, **"How to edit"**
 - **Route:** the **Route** filter. Oral and Injectable each get their own button; Inhaled, Nasal, Topical, Transdermal and Ophthalmic fall under "Other routes".
 - **CPL:** the CPL 1–5 filter.
 - **Sigler's List, DailyMed Link and Faculty Notes:** for faculty only. Students never see them.
+
+**How the app reads the columns:** the app finds each column by its header name, not by its position. Capital letters, spaces and anything in parentheses, such as "(Tier 2)", are ignored when matching. As a result:
+- A column the app doesn't know about is ignored.
+- If a known header is deleted or renamed, that information disappears from every card. If the **Generic** header is deleted or renamed, the app can't read the sheet at all and falls back to the saved copy.
+- Showing a new column on the cards needs a small change to `index.html`.
 
 ---
 

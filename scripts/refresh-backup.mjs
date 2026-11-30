@@ -41,7 +41,7 @@ const body = rows.slice(1).filter(r => String(r[head.findIndex(h => /^generic$/i
 
 // Safety checks: never replace a good backup with a broken one.
 if (!head.some(h => /^generic$/i.test(h.trim()))) fail('no "Generic" column found (wrong tab, or the sheet is not shared).');
-if (body.length < 50) fail('only ' + body.length + ' drugs found; expected about 249. Leaving the old backup in place.');
+if (body.length < 50) fail('only ' + body.length + ' drugs found; expected about 255. Leaving the old backup in place.');
 
 // Skip the write if nothing changed (so the Action doesn't make an empty commit every week).
 let old = null;

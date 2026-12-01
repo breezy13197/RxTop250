@@ -39,8 +39,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test the data rules and the backup refresh with local CSV files
-        run: node --test tests/data/*.test.mjs
+      - name: Test the data rules, the backup refresh (with local CSV files) and the Claude Code backup-protection hook
+        run: node --test tests/data/*.test.mjs tests/hooks/*.test.mjs
 
   browser-smoke:
     runs-on: ubuntu-latest

@@ -259,3 +259,19 @@ When the refresh job opens its pull request using GitHub's built-in permission, 
 
 - **Simple:** on that pull request, click **Close pull request** and then **Reopen pull request**. Because *you* did it, the checks start. (Or run the **CI** workflow on its branch from the Actions tab.)
 - **Automatic:** create a small **GitHub App** (Settings → Developer settings → GitHub Apps → New GitHub App) with only **Contents: Read and write** and **Pull requests: Read and write** permissions, install it on this repository only, then in this repository add a **variable** `REFRESH_APP_ID` (the App ID) and a **secret** `REFRESH_APP_PRIVATE_KEY` (the App's private key) under Settings → Secrets and variables → Actions. The refresh job uses the App automatically when these exist.
+
+## 13. Working on this project with Claude Code
+
+Claude Code is an AI assistant that can read and change the files in this project. A few files teach it this project's rules, so it works safely without being reminded each time. Students never load these files, and they don't change how the app works.
+
+| File | What it does | Why it's there |
+|---|---|---|
+| `CLAUDE.md` | A briefing sheet Claude reads at the start of every session: what each file does, which commands run the checks, and the rules that must not be broken. | So Claude doesn't have to rediscover the project each time, and doesn't, for example, change something that would erase students' saved progress. |
+| `.claude/settings.json` | Turns on the two automatic safety checks below, and lets Claude run the test commands without asking permission each time. | Saves you from approving the same harmless test command over and over. |
+| `.claude/hooks/protect-backup.mjs` | Stops Claude from editing `data/drugs-backup.js` by hand. | That file is rebuilt from the Google Sheet. A hand edit would quietly disappear at the next weekly refresh. |
+| `.claude/hooks/check-after-edit.mjs` | Every time Claude edits the app or its rules, this runs the quick checks straight away: typing mistakes, the spreadsheet-rule tests, and whether both files still point at the same Google Sheet. | Mistakes are caught and fixed during the work, instead of showing up later as a red ✗ on the pull request. |
+| `.claude/skills/add-sheet-column/` | A step-by-step recipe, started by typing `/add-sheet-column Drug Interactions, Tier 3` (add `, quiz` to include it in the quiz). | Showing a new Sheet column (such as the gray-header columns in section 4) touches several files. The recipe does it the same careful way every time, including tests and this README. |
+| `.claude/skills/check-everything/` | Started by typing `/check-everything`. Runs the same checks GitHub runs (section 12), plus project-specific safety checks, and explains the results in plain language. | A quick "is this ready?" before opening a pull request. |
+| `.claude/agents/student-ux-reviewer.md` | A reviewer that takes phone and desktop screenshots of the app and checks layout, color contrast, keyboard use and wording. Ask Claude to "have the student UX reviewer look at this change". | Most students use phones. This catches text that's cut off, too faint to read, or hard to tap. |
+
+*Background:* "hooks" are small programs that Claude Code runs automatically at set moments (before or after it edits a file). They need Node.js, which the checks in section 12 already use. To change any of these rules, edit the file and open a pull request like any other change.

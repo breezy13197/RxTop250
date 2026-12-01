@@ -1,5 +1,9 @@
 # Keeps data/drugs-backup.js (the offline copy of the drug data) in step with the Google Sheet.
 # Runs every Monday, and can be run any time from the repository's "Actions" tab.
+#
+# Instead of saving straight to main, it opens (or updates) ONE pull request from the
+# branch "automation/refresh-drug-backup". The CI checks run on that pull request, and
+# you merge it when they pass. If the Sheet looks damaged, nothing is changed.
 name: Refresh drug backup
 
 on:
@@ -8,26 +12,47 @@ on:
   workflow_dispatch:        # the "Run workflow" button
 
 permissions:
-  contents: write           # lets the job save the updated file
+  contents: write           # lets the job push the refresh branch
+  pull-requests: write      # lets the job open the pull request
+
+concurrency:
+  group: refresh-backup
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Download the Sheet and rebuild the backup
         run: node scripts/refresh-backup.mjs
-      - name: Save the file if it changed
-        run: |
-          if [ -n "$(git status --porcelain data/drugs-backup.js)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/drugs-backup.js
-            git commit -m "Refresh drug backup from Google Sheet"
-            git push
-          else
-            echo "Nothing to save."
-          fi
+
+      # Optional: a GitHub App token, so CI starts on its own for the refresh pull request.
+      # (Pull requests opened with the built-in token do not start other workflows.)
+      # Set it up by adding the variable REFRESH_APP_ID and the secret REFRESH_APP_PRIVATE_KEY.
+      - name: Get a GitHub App token (if set up)
+        id: app-token
+        if: ${{ vars.REFRESH_APP_ID != '' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.REFRESH_APP_ID }}
+          private-key: ${{ secrets.REFRESH_APP_PRIVATE_KEY }}
+
+      - name: Open or update the refresh pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          branch: automation/refresh-drug-backup
+          base: main
+          add-paths: data/drugs-backup.js
+          commit-message: Refresh drug backup from Google Sheet
+          title: Refresh drug backup from Google Sheet
+          body: |
+            The weekly refresh found changes in the Google Sheet and updated `data/drugs-backup.js` (the offline copy).
+            The Sheet passed the same checks the app uses: every column the app needs is present, the number of drugs did not drop sharply, and every card has its own ID.
+            Merge this pull request once the CI checks pass.
+          delete-branch: true

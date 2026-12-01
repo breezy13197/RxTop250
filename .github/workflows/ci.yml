@@ -1,0 +1,66 @@
+# Automatic checks that run on every pull request to main.
+# The three job names below (static-validation, drug-data-validation, browser-smoke)
+# are the "required checks" in the "Protect main" ruleset, so keep the names unchanged.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax (app, shared rules, backup, refresh script)
+        run: node tests/static/check-syntax.mjs
+      - name: Check workflow files with actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
+
+  drug-data-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the data rules and the backup refresh with local CSV files
+        run: node --test tests/data/*.test.mjs
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the test tools
+        run: npm ci
+      - name: Install the Chromium browser
+        run: npx playwright install --with-deps chromium
+      - name: Try the app in Chromium (desktop and phone sizes)
+        run: npx playwright test --trace off
+      - name: Save the test report if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

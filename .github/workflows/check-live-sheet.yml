@@ -1,0 +1,27 @@
+# Daily check of the real Google Sheet. Faculty edit the Sheet outside GitHub, and the
+# live site reads it directly, so this warns (with a failed run and an email) if the Sheet
+# stops passing the app's checks. It never changes any files.
+# This is NOT one of the required checks for pull requests.
+name: Check live Sheet
+
+on:
+  schedule:
+    - cron: '43 13 * * *'   # every day, 13:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-live-sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the Sheet and run the data checks
+        run: node scripts/refresh-backup.mjs
+        env:
+          CHECK_ONLY: '1'

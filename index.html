@@ -25,6 +25,7 @@ button{-webkit-tap-highlight-color:transparent}
   .gradebar .arrow{width:42px !important;height:42px !important}}
 </style>
 <!-- Backup copy of the drug data (used only if the Google Sheet can't be reached). -->
+<script src="lib/drug-rules.js"></script>
 <script src="data/drugs-backup.js"></script>
 </head>
 <body>
@@ -70,32 +71,18 @@ const TIERS = {
    The app shows the backup copy instantly, then swaps in the live
    Google Sheet data as soon as it arrives.
    ===================================================================== */
-// Spreadsheet header -> field name. Matching ignores case, spaces and "(Tier n)".
-const COLS = {
-  generic: 'generic', brand: 'brand', drugclass: 'cls', bodysystem: 'sys', route: 'route',
-  controlledsubstance: 'ctrl', cpl: 'cpl', fdaindication1: 'ind1', fdaindication2: 'ind2',
-  mechanismofaction: 'moa', dosageforms: 'forms', monitoring: 'mon',
-  boxedwarning: 'boxed', contraindications: 'contra', adverseeffects: 'ae', patientcounseling: 'coun',
-  rems: 'rems', nioshhazardousdrug: 'niosh', niosh: 'niosh',
-  facultyreviewed: 'reviewed',
-};
-const normHead = h => String(h).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
-const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Column names, the CSV reader and the data checks live in lib/drug-rules.js
+// (shared with the weekly backup refresh, so both follow the same rules).
+const { normHead, slug, parseCSV } = RxRules;
 
 function buildDrugs(head, rows) {
-  const idx = {};
-  head.forEach((h, i) => { const f = COLS[normHead(h)]; if (f && !(f in idx)) idx[f] = i; });
+  const idx = RxRules.columnIndex(head);
   if (!('generic' in idx)) throw new Error('No "Generic" column found');
-  const seen = new Set();
+  const ids = RxRules.cardIds(head, rows);
   const out = [];
-  for (const r of rows) {
-    const get = f => (f in idx ? String(r[idx[f]] == null ? '' : r[idx[f]]).trim() : '');
-    const generic = get('generic');
-    if (!generic) continue;
-    const brand = get('brand');
-    let id = slug(generic);
-    if (seen.has(id)) id = slug(generic + ' ' + (brand || out.length));
-    seen.add(id);
+  for (const r of RxRules.drugRows(head, rows)) {
+    const get = RxRules.cellGetter(idx, r);
+    const generic = get('generic'), brand = get('brand'), id = ids[out.length];
     const ctrl = get('ctrl') || 'Not Controlled';
     const route = get('route');
     out.push({
@@ -115,25 +102,6 @@ function buildDrugs(head, rows) {
   return out;
 }
 
-// Reads CSV text (handles quotes, commas and line breaks inside cells).
-function parseCSV(text) {
-  const rows = []; let row = [], cell = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell); rows.push(row); row = []; cell = '';
-    } else cell += c;
-  }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter(r => r.some(x => x.trim() !== ''));
-}
-
 let DRUGS = [];
 let COURSE_LISTS = [];   // read-only lists from the faculty Sheet's "Lists" tab
 let dataStatus = { source: 'backup', note: '' };
@@ -149,14 +117,18 @@ async function loadLiveData() {
     const res = await fetch(SHEET_CSV_URL, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = parseCSV(await res.text());
+    // Never let a damaged or half-finished Sheet replace the saved copy (same checks as the backup refresh).
+    const backupCount = window.RX_BACKUP ? RxRules.drugRows(window.RX_BACKUP.head, window.RX_BACKUP.rows).length : 0;
+    const problems = RxRules.checkDrugTable(rows[0] || [], rows.slice(1), { previousCount: backupCount });
+    if (problems.length) throw new Error('Live data looks incomplete. ' + problems.join(' '));
     const live = buildDrugs(rows[0], rows.slice(1));
-    if (!live.length) throw new Error('Sheet has no drugs');
     DRUGS = live;
     dataStatus = { source: 'live', note: '' };
   } catch (e) {
+    console.warn('Using the saved copy of the drug data:', e.message);
     const snap = window.RX_BACKUP && window.RX_BACKUP.snapshot;
     dataStatus = { source: DRUGS.length ? 'backup' : 'none',
-      note: DRUGS.length ? 'Showing the saved copy of the drug data from ' + snap + ' (the live Google Sheet could not be reached).'
+      note: DRUGS.length ? 'Showing the saved copy of the drug data from ' + snap + ' (the live Google Sheet could not be reached or looked incomplete).'
                          : 'Could not load the drug data. Check your internet connection and refresh.' };
   }
   // Faculty course lists (a separate tab; a failure here never affects the drugs)

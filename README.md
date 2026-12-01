@@ -14,8 +14,10 @@ Interactive drug-information flashcards for pharmacy students, built from the fa
 | `index.html` | The app itself. Open it in any web browser. | Students and faculty |
 | Google Sheet **"Rx Flashcards – Drug Data"** | The master list of drugs. One row per drug, one column per piece of information. | Faculty (editing) |
 | `data/drugs-backup.js` | A saved copy of the drug data. The app uses it only if it can't reach the Google Sheet (for example, with no internet). It refreshes itself every Monday (see section 11). | Nobody edits this |
+| `lib/drug-rules.js` | The rules for reading the Sheet and deciding whether its data looks complete. The app and the weekly backup refresh both use this one file, so they always agree. | Nobody edits this |
+| `tests/`, `package.json`, `playwright.config.mjs` | Automatic checks that GitHub runs on every proposed change (section 12). Students never load these. | GitHub |
 
-*Background:* when a student opens the app, it first shows the saved copy so the page appears instantly. Then it quietly downloads the latest version of the Google Sheet and switches to it. The small line at the bottom of the app says which one is showing: **"live from the faculty Google Sheet"** or **"saved copy"**.
+*Background:* when a student opens the app, it first shows the saved copy so the page appears instantly. Then it quietly downloads the latest version of the Google Sheet and switches to it. It only switches if the downloaded data passes the safety checks (every column the app needs is there, the number of drugs hasn't dropped sharply, and no two drugs would share a card). If the Sheet looks damaged or half-finished, the app keeps showing the saved copy, so a mistake in the Sheet can never blank out the cards. The small line at the bottom of the app says which one is showing: **"live from the faculty Google Sheet"** or **"saved copy"**.
 
 Google Sheet: https://docs.google.com/spreadsheets/d/1MGGz9hqHF-PTv-Z35NzGfuIi7Hp5WAvj5cSWiv6emis/edit
 
@@ -179,9 +181,81 @@ Not saved: filters, shuffle order, quiz score and which mode you were in. Those 
 `data/drugs-backup.js` is refreshed automatically by a **GitHub Action** (a small job that GitHub runs for you; its instructions are in `.github/workflows/refresh-backup.yml`).
 
 - **When it runs:** every Monday morning, and any time you press the button (below).
-- **What it does:** downloads the Drugs tab of the Google Sheet, checks it looks right (has a "Generic" column and at least 50 drugs), and rewrites the backup file. If nothing changed since last time, it does nothing. If the Sheet can't be read, it leaves the old backup alone and the run shows a red ✗ in the Actions tab.
-- **Run it now** (for example after adding lots of drugs): on GitHub open the repository → **Actions** → **Refresh drug backup** → **Run workflow** → **Run workflow**. Wait a minute, then refresh the page to see a new commit called "Refresh drug backup from Google Sheet".
+- **What it does:** downloads the Drugs tab of the Google Sheet and runs the same safety checks the app uses (see `lib/drug-rules.js`):
+  - every column the app shows is present (Generic, Brand, Drug Class, Body System, Route, Controlled Substance, CPL, FDA Indication 1 and 2, Mechanism of Action, Dosage Forms, Monitoring, Boxed Warning, Contraindications, Adverse Effects, Patient Counseling, REMS, NIOSH Hazardous Drug, Faculty Reviewed). Columns can be in any order, and extra columns are fine;
+  - there are at least 50 drugs, and not more than 20% fewer than in the saved copy;
+  - no two rows would get the same card (two rows with the same Generic name need different Brand names).
+- **If the checks pass and something changed,** it opens a **pull request** (a proposed change you review before it is saved) called "Refresh drug backup from Google Sheet". If one is already open, it updates that one instead of opening another. The automatic checks (section 12) run on it; when they show green ✓, open the pull request and press **Merge pull request**. *Why not save directly?* Once `main` is protected (section 12), nothing can be saved to it without passing the checks first, including this job.
+- **If nothing changed,** it does nothing.
+- **If the checks fail,** it changes nothing, and the run shows a red ✗ in the Actions tab with a plain-language reason (for example: Missing column: "Route").
+- **If faculty really did remove many drugs,** the 20% rule will stop the refresh. Run it by hand with `ALLOW_SHRINK=1` (see below) and open a pull request with the result.
+- **Run it now** (for example after adding lots of drugs): on GitHub open the repository → **Actions** → **Refresh drug backup** → **Run workflow** → **Run workflow**. Wait a minute, then look under **Pull requests**.
 - **Requirement:** the Sheet must be shared as "Anyone with the link → Viewer" (section 2), because the job reads it the same way the app does.
-- **GitHub only runs scheduled jobs from the repository's main branch.** Until this work is merged into `main`, the Monday schedule and the Run workflow button will not appear.
+- **One-time GitHub setting:** Settings → Actions → General → *Workflow permissions* → tick **Allow GitHub Actions to create and approve pull requests** → Save. Without it, the job can't open the pull request.
 - **Not included:** the Lists tab. Those lists are saved in each student's browser instead.
-- **Running it by hand** (optional, needs Node.js 18 or newer): `node scripts/refresh-backup.mjs` in the project folder.
+- **Running it by hand** (optional, needs Node.js 18 or newer), in the project folder:
+
+  ```bash
+  node scripts/refresh-backup.mjs
+  ```
+
+  Add `CHECK_ONLY=1 ` in front to only check the Sheet without changing anything, or `ALLOW_SHRINK=1 ` to accept a large drop in drugs.
+
+### Daily check of the live Sheet
+
+Faculty edits go live to students immediately, without passing through GitHub. So a second Action, **Check live Sheet** (`.github/workflows/check-live-sheet.yml`), downloads the Sheet every day and runs the same checks without changing anything. If it fails, GitHub emails the repository owner and the run shows a red ✗; the app is still safe (it falls back to the saved copy), but the Sheet should be fixed. This check is separate from the pull-request checks below.
+
+## 12. Automatic checks and protecting `main`
+
+`main` is the version of the code that GitHub Pages publishes to students. These checks make sure a change can't break it.
+
+### The three checks
+
+Every pull request to `main` runs `.github/workflows/ci.yml`, which has three parts. Each shows as a ✓ or ✗ at the bottom of the pull request.
+
+| Check | What it does |
+|---|---|
+| `static-validation` | Makes sure all the JavaScript (the app, the shared rules, the backup file and the refresh script) has no typing mistakes, and checks the workflow files with **actionlint** (a checker for GitHub Action files). There is no "build" step because the site is plain files. |
+| `drug-data-validation` | Feeds small test spreadsheets (CSV files) to the shared rules and the refresh script: columns in a different order, cells containing commas, quotes and line breaks, missing columns, a sharp drop in drugs, and an unchanged Sheet. It confirms a bad Sheet never overwrites the backup, an unchanged Sheet changes nothing, and every card in the backup has its own ID (the two semaglutide products are allowed because their brand names differ). |
+| `browser-smoke` | Opens the app in the Chromium browser at a desktop size and a phone size, with fake Google Sheet answers, and tries: good live data, the Sheet being unreachable, a damaged Sheet, faculty course lists, flipping and grading a card, the quiz, and Browse search. |
+
+**Running the checks on your own computer** (optional; needs Node.js 20 or newer). Each command below is run in the project folder.
+
+Install the testing tools (only needed once; this downloads them into a `node_modules` folder that is not saved to GitHub):
+
+```bash
+npm install
+```
+
+Download the Chromium browser the tests use (only needed once):
+
+```bash
+npx playwright install chromium
+```
+
+Run all three checks:
+
+```bash
+npm test
+```
+
+### Turning on the "Protect main" ruleset
+
+A **ruleset** is a GitHub setting that controls what can be saved to a branch. Do these steps in order, because turning on the ruleset before the checks exist would block every change.
+
+1. **Merge the pull request that adds these checks**, then open any small test pull request and confirm the three checks (`static-validation`, `drug-data-validation`, `browser-smoke`) appear and pass. GitHub only lets you pick a check in a ruleset after it has run at least once.
+2. **Turn on pull-request creation for Actions** (section 11, "One-time GitHub setting"), then press **Run workflow** on **Refresh drug backup** and confirm it opens a pull request (or reports "No changes").
+3. **Create the ruleset.** Settings → Rules → Rulesets → **New ruleset** → **Import a ruleset** → choose `.github/rulesets/protect-main.json` from this repository (download it from GitHub first) → **Create**. It sets up the following (you can also click these by hand):
+   - applies to the default branch (`main`);
+   - **Require a pull request before merging**, with 0 required approvals (right for a single maintainer; with a second regular reviewer, change it to 1, and keep "Dismiss stale pull request approvals when new commits are pushed" ticked);
+   - **Require conversation resolution before merging** (every review comment must be marked resolved);
+   - **Require status checks to pass**, listing the three checks above, from **GitHub Actions**, with **Require branches to be up to date before merging** ticked;
+   - **Block force pushes** and **Restrict deletions**;
+   - an empty **Bypass list**, so the rules apply to everyone, including administrators.
+
+### Making the refresh pull request start its checks by itself (optional)
+
+When the refresh job opens its pull request using GitHub's built-in permission, GitHub deliberately does **not** start other workflows from it, so the three checks won't run on their own and the pull request can't be merged. You have two options:
+
+- **Simple:** on that pull request, click **Close pull request** and then **Reopen pull request**. Because *you* did it, the checks start. (Or run the **CI** workflow on its branch from the Actions tab.)
+- **Automatic:** create a small **GitHub App** (Settings → Developer settings → GitHub Apps → New GitHub App) with only **Contents: Read and write** and **Pull requests: Read and write** permissions, install it on this repository only, then in this repository add a **variable** `REFRESH_APP_ID` (the App ID) and a **secret** `REFRESH_APP_PRIVATE_KEY` (the App's private key) under Settings → Secrets and variables → Actions. The refresh job uses the App automatically when these exist.

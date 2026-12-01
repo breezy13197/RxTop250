@@ -1,0 +1,14 @@
+{
+  "name": "rx-top250-checks",
+  "private": true,
+  "description": "Automated checks for the Rx Flashcards site. The site itself needs no build step; this file only lists the testing tools.",
+  "scripts": {
+    "test:static": "node tests/static/check-syntax.mjs",
+    "test:data": "node --test tests/data/*.test.mjs",
+    "test:browser": "playwright test --trace off",
+    "test": "npm run test:static && npm run test:data && npm run test:browser"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

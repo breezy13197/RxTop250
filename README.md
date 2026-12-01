@@ -1,6 +1,6 @@
 # Rx Flashcards
 
-Interactive drug-information flashcards for pharmacy students, built from Sigler's Top 250 Oral & Parenteral Drugs (249 drugs).
+Interactive drug-information flashcards for pharmacy students, built from the faculty's current Top 250 drug list (255 drugs, last updated November 2026).
 
 - **Students** choose which information tiers to study and practise with flip cards, a quiz, a progress page, their own custom lists and a searchable list.
 - **Faculty** edit the drug information in a Google Sheet. The app reads the sheet each time it opens, so edits appear without touching any code.
@@ -49,7 +49,7 @@ Students switch each tier on or off with the **Study** buttons at the top of the
   - *Information → drug:* "Which drug carries this boxed warning?"
   - *Drug → information:* "Lisinopril: what is its boxed warning?" (also mechanism, monitoring, dosage forms, contraindications, adverse effects and counseling).
   - Wrong answers come from drugs in a different class, with clearly different wording, so they can't also be correct. Where possible they come from the same body system, so they look believable.
-- **REMS and NIOSH flags** (Tier 3): drugs on the FDA's REMS list (10 drugs) or the NIOSH List of Hazardous Drugs (26 drugs) show a red **REMS** and/or **NIOSH** tag on the card back and in Browse, plus a line naming the program or NIOSH table. The filter panel has **REMS** and **NIOSH hazardous** buttons that limit the cards to those drugs. *Background:* REMS (Risk Evaluation and Mitigation Strategy) is an FDA safety program for drugs with serious risks; NIOSH's list names drugs that need special handling precautions for the people who prepare and give them.
+- **REMS and NIOSH flags** (Tier 3): drugs on the FDA's REMS list (11 drugs) or the NIOSH List of Hazardous Drugs (24 drugs) show a red **REMS** and/or **NIOSH** tag on the card back and in Browse, plus a line naming the program or NIOSH table. The filter panel has **REMS** and **NIOSH hazardous** buttons that limit the cards to those drugs. *Background:* REMS (Risk Evaluation and Mitigation Strategy) is an FDA safety program for drugs with serious risks; NIOSH's list names drugs that need special handling precautions for the people who prepare and give them.
 - The generic and brand name always appear at the top of the card back, because they are the answer to the card.
 
 ---
@@ -64,7 +64,7 @@ Everything is done in the Google Sheet. The sheet's first tab, **"How to edit"**
 - **Remove a drug:** right-click the row number and choose **Delete row**.
 - **REMS / NIOSH columns:** type the program name or NIOSH table (for example "Opioid Analgesic REMS" or "Table 1") when a drug is on that list. Leave the cell blank if it isn't; any text in the cell turns the tag and filter on.
 - **Dropdown columns:** Body System, Route, Controlled Substance, Rx/OTC Status, CPL and Faculty Reviewed have dropdown menus, so the values always match what the app expects.
-- **Gray-header columns (not shown in the app yet):** Rx/OTC Status, Usual Adult Dose / Max Dose, Renal / Hepatic Adjustment, Drug Interactions, Reversal Agent / Antidote, Storage Pearls and Beers Criteria. These come from the practice faculty's drug card template. Their tiers haven't been decided yet. Faculty can fill them in now, and the text will appear on cards once the app is updated to read them. *Background:* the app only shows columns it has been told about (see "How the app reads the columns" below), so new columns are safely ignored until then.
+- **Gray-header columns (not shown in the app yet):** Rx/OTC Status, Usual Adult Dose / Max Dose, Renal / Hepatic Adjustment, Drug Interactions, Reversal Agent / Antidote, Storage Pearls and Beers Criteria. These come from the practice faculty's drug card template. Their tiers haven't been decided yet. All of them except Beers Criteria now have draft text for every drug (see section 5); the text will appear on cards once the app is updated to read them. *Background:* the app only shows columns it has been told about (see "How the app reads the columns" below), so new columns are safely ignored until then.
 
 **Rules that keep the app working:**
 - Don't rename or delete the headers in row 1. Reordering columns is fine, and so is adding new columns anywhere; the app ignores columns it doesn't recognize.
@@ -88,11 +88,13 @@ Everything is done in the Google Sheet. The sheet's first tab, **"How to edit"**
 
 - **Tier 1** comes from your *Sigler's Top 250 Oral and Parenteral Drugs* spreadsheet.
 - **Tier 2 and Tier 3** were drafted by AI from the *Top250_Tier2_Tier3_DRAFT* spreadsheet, which held full FDA label sections from openFDA/DailyMed. Each section was condensed to 1–3 sentences suited to a flashcard. Where the matched label covered only one product (for example a single tablet strength), dosage forms were written for the drug as a whole from general drug knowledge.
-- **All 249 drugs are marked "Faculty Reviewed = No".** Every Tier 2 and Tier 3 entry needs a faculty check before it is relied on for teaching or exams.
+- **Gray-header columns** (dose, renal/hepatic, interactions, antidote, storage, Rx/OTC) were drafted the same way from the *Final_Drug_Cards_Tier2_Tier3_DRAFT* workbook (openFDA labels), condensed to key points and filled in from standard drug references where the label text was incomplete. **Beers Criteria** is still blank because FDA labels don't contain it.
+- **November 2026 list update:** the drug list was changed to match the *Final_Drug_Cards_Tier2_Tier3_DRAFT* workbook. 35 drugs not on the new list were removed (for example glyburide, ramipril, cisplatin and filgrastim) and 41 were added at the bottom of the sheet (for example acyclovir, aspirin, prasugrel, ticagrelor, glucagon, insulin lispro and the OTC laxatives and antihistamines). The new rows have no CPL yet; add one in the CPL column if you want them to appear in the CPL filter.
+- **All 255 drugs are marked "Faculty Reviewed = No".** Every Tier 2 and Tier 3 entry needs a faculty check before it is relied on for teaching or exams.
 
-**REMS and NIOSH columns:** matched from the REMS list and NIOSH hazardous-drug list you supplied, against the 249 drugs by name and ingredient (reviewed by hand). Notes:
-- *REMS (10):* eight opioid analgesics (Opioid Analgesic REMS), plus **olanzapine** (Zyprexa Relprevv long-acting injection only) and **testosterone** (Aveed injection only). The cell says when only one product is covered.
-- *NIOSH (26):* Tables 1 and 2. Oral contraceptives and similar products are flagged because NIOSH lists estrogen/progesterone combinations. **Ziprasidone** was inferred because its name was lost in the file conversion, so please confirm it.
+**REMS and NIOSH columns:** matched from the REMS list and NIOSH hazardous-drug list you supplied, against the drugs by name and ingredient (reviewed by hand). Notes:
+- *REMS (11):* eight opioid analgesics (Opioid Analgesic REMS), plus **olanzapine** (Zyprexa Relprevv long-acting injection only), **testosterone** (Aveed injection only) and **buprenorphine/naloxone** (BTOD REMS, added November 2026; please confirm it is still active). The cell says when only one product is covered.
+- *NIOSH (24):* Tables 1 and 2. The November 2026 update removed drugs that had been flagged (such as cisplatin and anastrozole) and flagged **tacrolimus** and **valproic acid** (Table 2). Oral contraceptives and similar products are flagged because NIOSH lists estrogen/progesterone combinations. **Ziprasidone** was inferred because its name was lost in the file conversion, so please confirm it.
 - Not flagged: products on the lists whose drug in Sigler's isn't the listed form (e.g. injectable-only listings, naloxone, celecoxib, ibuprofen, topiramate/Qsymia, promethazine-codeine).
 
 Changes made to the source data:

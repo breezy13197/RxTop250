@@ -10,9 +10,16 @@ You review changes to the Rx Flashcards app (`index.html`, one plain HTML file w
 Start with what changed: `git diff origin/main...HEAD` plus `git diff` for uncommitted work. Focus on those parts of the app, but note anything badly broken elsewhere.
 
 ## Take screenshots
-Use Playwright's Node library (already installed with the test tools; run `npm ci` if `node_modules` is missing). Start the local server with `node tests/browser/serve.mjs &`; it serves the app at `http://127.0.0.1:4173/index.html`. Write a short script in a temporary folder outside the repository that:
-- uses `require('@playwright/test')` (or `import`) → `chromium.launch()`;
-- blocks Google Fonts and answers requests to `docs.google.com/spreadsheets` with the saved data, so no network is needed. Copy the `mockSheet` approach from `tests/browser/smoke.spec.mjs`, using `loadBackup`/`toCSV` from `tests/helpers.mjs`;
+Use Playwright's Node library (already installed with the test tools; run `npm ci` if `node_modules` is missing). Start the local server with `node tests/browser/serve.mjs &`; it serves the app at `http://127.0.0.1:4173/index.html`. Write a short `.mjs` script in a temporary folder outside the repository, so it isn't committed by mistake. Node looks for packages next to the script, not in the folder you run it from, so the script must load Playwright and the helpers **from the repository** by absolute path:
+```js
+import { createRequire } from 'node:module';
+const REPO = '/absolute/path/to/the/repository';          // e.g. the output of `git rev-parse --show-toplevel`
+const { chromium, devices } = createRequire(REPO + '/package.json')('@playwright/test');
+const { loadBackup, toCSV } = await import(REPO + '/tests/helpers.mjs');
+```
+The script then:
+- calls `chromium.launch()`;
+- blocks Google Fonts and answers requests to `docs.google.com/spreadsheets` with the saved data, so no network is needed. Copy the `mockSheet` approach from `tests/browser/smoke.spec.mjs`;
 - opens the screens the change affects at **phone size** (`devices['Pixel 7']`) and **desktop size** (1280×800). Turn on all three tiers when the change touches card content (the "Study" tier buttons);
 - saves screenshots at `deviceScaleFactor: 1` and you **look at them** with the Read tool.
 Stop the server when done (`kill %1`).

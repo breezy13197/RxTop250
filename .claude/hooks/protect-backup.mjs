@@ -20,7 +20,8 @@ process.stdin.on('end', () => {
       />>?\s*["']?\S*data[\\/]drugs-backup\.js/,                 // > file  or  >> file
       /\b(sed|perl)\b[^|;&]*\s-i[^|;&]*data[\\/]drugs-backup\.js/, // in-place edit
       /\btee\b[^|;&]*data[\\/]drugs-backup\.js/,
-      /\b(cp|mv|rm|truncate)\b[^|;&]*data[\\/]drugs-backup\.js\s*($|[|;&])/,
+      // the file as the last word (the destination), with or without quotes around it
+      /\b(cp|mv|rm|truncate)\b[^|;&]*data[\\/]drugs-backup\.js["']?\s*($|[|;&])/,
     ].some(re => re.test(cmd));
   } else {
     blocked = TARGET.test(String(t.file_path || t.notebook_path || ''));
